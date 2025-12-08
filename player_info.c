@@ -10,7 +10,7 @@ int fazell_pos_y = 0;
 int fazell_speed = 1;
 bool keysPressed = true;
 
-Player_info* init_player_info(int fazell_angle, int fazell_pos_x, int fazell_pos_y, 
+Player_info* init_player_info(float fazell_angle, float fazell_pos_x, float fazell_pos_y, 
     int faz_curr_speed, int faz_max_speed){
     //this just takes all of fazell's values, and updates the struct
     Player_info* P_info = malloc(sizeof(Player_info));

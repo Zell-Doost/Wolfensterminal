@@ -9,7 +9,7 @@
 
 #include "config.h"
 
-Player_info* init_player_info(int fazell_angle, int fazell_pos_x, int fazell_pos_y, int faz_curr_speed, int faz_max_speed);
+Player_info* init_player_info(float fazell_angle, float fazell_pos_x, float fazell_pos_y, int faz_curr_speed, int faz_max_speed);
 
 void update_player_pos(Player_info* P_info);
 

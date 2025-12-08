@@ -15,8 +15,8 @@ Also useful to define any macros that you need here
 #define PI 3.14
 
 typedef struct{
-    int x;
-    int y; 
+    float x;
+    float y; 
     float angle;
     int curr_speed;
     int max_speed;

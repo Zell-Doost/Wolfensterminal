@@ -57,58 +57,63 @@ int main(int argc, char** argv)
     size_t n = 0;
     size_t nOld = 0;
     signal(SIGINT, on_sigint);
-    if(argc != 2) {
-	fprintf(stderr, "Usage: sudo ./wolfensterminal serverIP\n");
+    if (argc >= 2) {
+	fprintf(stderr, "Usage: sudo ./wolfensterminal [serverIP]\n");
 	exit(-1);
-
-
     }
-    char* hostIP = argv[1];
-    int clientFd;
-    struct sockaddr_in servaddr;
-    clientFd = socket(AF_INET, SOCK_DGRAM, 0);
-    // Create UDP socket
-    if(clientFd == -1) {
-	perror("bumass client failed");
-	return -1;
+        int clientFd = 0;
+        struct sockaddr_in servaddr;
+        char* hostIP = NULL;
+        socklen_t addrlen = 0;
+        uint8_t payload[65507];
+        Public others[MAX_PLAYERS];
+    if (argc == 2) {
+        hostIP = argv[1];
+        clientFd = socket(AF_INET, SOCK_DGRAM, 0);
+        // Create UDP socket
+        if(clientFd == -1) {
+            perror("bumass client failed");
+            return -1;
+        }
+        servaddr.sin_family = AF_INET;
+        servaddr.sin_port = htons(PORT);
+        if(inet_pton(AF_INET, hostIP, &servaddr.sin_addr) <= 0){
+            perror("the ip was not in the correct format.");
+            return -1;
+            
+        };
+        addrlen = sizeof(servaddr);
     }
-    servaddr.sin_family = AF_INET;
-    servaddr.sin_port = htons(PORT);
-    if(inet_pton(AF_INET, hostIP, &servaddr.sin_addr) <= 0){
-	perror("the ip was not in the correct format.");
-	return -1;
-	
-    };
-    socklen_t addrlen = sizeof(servaddr);
     Player myPlayer = {0};
     Public myPdata = {.id = -1, .x = 10, .y = 20, .angle = 0};
 
     myPlayer.pdata = myPdata;
     myPlayer.health = 100;
     myPlayer.speed = 1.0f;
-    send_message(clientFd, &servaddr, addrlen, CLIENT_HELLO, -1, (uint8_t*)&myPlayer,sizeof(Player));
+    if (argc != 1) {
+        send_message(clientFd, &servaddr, addrlen, CLIENT_HELLO, -1, (uint8_t*)&myPlayer,sizeof(Player));
 
-    MessageHeader header;
-    uint8_t payload[65507];
-    struct timeval tv; 
-    tv.tv_sec = 20;
-    tv.tv_usec = 0;
-    setsockopt(clientFd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        MessageHeader header;
+        struct timeval tv; 
+        tv.tv_sec = 20;
+        tv.tv_usec = 0;
+        setsockopt(clientFd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 
 
-    int dataSize = recv_message(clientFd, &header, payload, sizeof(payload), &servaddr, &addrlen);
+        int dataSize = recv_message(clientFd, &header, payload, sizeof(payload), &servaddr, &addrlen);
 
-    if(dataSize <= 0 || header.operation != SERVER_WELCOME) {
-	fprintf(stderr, "this is not the correct server: go away\n");
-	return 1;
+        if(dataSize <= 0 || header.operation != SERVER_WELCOME) {
+            fprintf(stderr, "this is not the correct server: go away\n");
+            return 1;
+        }
+        WelcomePayload message;
+        memset(&message, 0, sizeof(message));
+        memcpy(&message, payload, dataSize);
+        myPlayer.pdata.id = message.assigned_id;
+        printf("listen buddy, server gonna give you only one thing: %u\n", myPlayer.pdata.id);
+        printf("oh yeah this is where you live: \n%.*s",(int)message.map_size, (const char*)message.map_bytes);
+       //Public others[MAX_PLAYERS];
     }
-    WelcomePayload message;
-    memset(&message, 0, sizeof(message));
-    memcpy(&message, payload, dataSize);
-    myPlayer.pdata.id = message.assigned_id;
-    printf("listen buddy, server gonna give you only one thing: %u\n", myPlayer.pdata.id);
-    printf("oh yeah this is where you live: \n%.*s",(int)message.map_size, (const char*)message.map_bytes);
-   Public others[MAX_PLAYERS];
 
 
     debug_init();
@@ -146,7 +151,7 @@ int main(int argc, char** argv)
     clear_screen();
     start_color();
 
-    Player_info player = {.x = 5*64, .y = 5*64, .angle = -90, .curr_speed = 0, .max_speed = 5, .hasPistol = true, .hasShotgun = false, .equipped = 1};
+    Player_info player = {.x = 5*64, .y = 5*64, .angle = 0, .curr_speed = 0, .max_speed = 5, .hasPistol = true, .hasShotgun = false, .equipped = 1};
     int rows, cols;
     getmaxyx(stdscr, rows, cols);
     while (running) {
@@ -186,25 +191,25 @@ int main(int argc, char** argv)
     inputs.mouseX = 0;
     
     if (inputs.forward) {
-	if (map[((player.y + (int)(20*sin(TO_RAD(player.angle)))) >> 6)][((player.x + (int)(20*cos(TO_RAD(player.angle)))) >> 6)] == 0) {
+	if (map[(((int)player.y + (int)(20*sin(TO_RAD(player.angle)))) >> 6)][(((int)player.x + (int)(20*cos(TO_RAD(player.angle)))) >> 6)] == 0) {
 	    player.x += 5*cos(TO_RAD(player.angle));
 	    player.y += 5*sin(TO_RAD(player.angle));
 	}
     }
     if (inputs.back) {
-	if (map[((player.y - (int)(20*sin(TO_RAD(player.angle)))) >> 6)][((player.x - (int)(20*cos(TO_RAD(player.angle)))) >> 6)] == 0) {
+	if (map[(((int)player.y - (int)(20*sin(TO_RAD(player.angle)))) >> 6)][(((int)player.x - (int)(20*cos(TO_RAD(player.angle)))) >> 6)] == 0) {
 	    player.x -= 5*cos(TO_RAD(player.angle));
 	    player.y -= 5*sin(TO_RAD(player.angle));
 	}
     }
     if (inputs.left) {
-	if (map[((player.y - (int)(20*cos(TO_RAD(player.angle)))) >> 6)][((player.x + (int)(20*sin(TO_RAD(player.angle)))) >> 6)] == 0) {
+	if (map[(((int)player.y - (int)(20*cos(TO_RAD(player.angle)))) >> 6)][(((int)player.x + (int)(20*sin(TO_RAD(player.angle)))) >> 6)] == 0) {
 	    player.x += 5*sin(TO_RAD(player.angle));
 	    player.y -= 5*cos(TO_RAD(player.angle));
 	}
     }
     if (inputs.right) {
-	if (map[((player.y + (int)(20*cos(TO_RAD(player.angle)))) >> 6)][((player.x - (int)(20*sin(TO_RAD(player.angle)))) >> 6)] == 0) {
+	if (map[(((int)player.y + (int)(20*cos(TO_RAD(player.angle)))) >> 6)][(((int)player.x - (int)(20*sin(TO_RAD(player.angle)))) >> 6)] == 0) {
 	    player.x -= 5*sin(TO_RAD(player.angle));
 	    player.y += 5*cos(TO_RAD(player.angle));
 	}
@@ -247,6 +252,7 @@ int main(int argc, char** argv)
     memcpy(&myPlayer.pdata.y, &player.y, sizeof(int));
     memcpy(&myPlayer.pdata.angle, &player.angle, sizeof(int));
 
+    if (argc != 1) {
     send_message(clientFd, &servaddr, addrlen, CLIENT_UPDATE, myPlayer.pdata.id, &myPlayer, sizeof(Player));
 
     MessageHeader snapshot;
@@ -288,6 +294,8 @@ int main(int argc, char** argv)
 
     refresh();
     napms(16);
+    }
+    usleep(16700);
     }
     send_message(clientFd, &servaddr, addrlen, CLIENT_DISCONNECT, myPlayer.pdata.id, &myPlayer, sizeof(Player));
     close(clientFd);
